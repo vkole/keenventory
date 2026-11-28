@@ -1,0 +1,22 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import Database from 'better-sqlite3';
+import {reconcileInventory} from './inventoryReconciliation';
+
+test('reconciliation reports discrepancies without changing balances',()=>{
+ const db=new Database(':memory:');
+ try{
+  db.exec(`CREATE TABLE materials(id INTEGER,name TEXT,stock_quantity REAL,unit TEXT,organization_id INTEGER);
+  CREATE TABLE products(id INTEGER,name TEXT,stock_quantity REAL,organization_id INTEGER);
+  CREATE TABLE product_locations(product_id INTEGER,quantity REAL);
+  CREATE TABLE inventory_ledger(id INTEGER,material_id INTEGER,balance REAL,recorded_unit TEXT);
+  INSERT INTO materials VALUES(1,'Wax',10,'oz',1),(2,'Unrecorded',3,'oz',1);
+  INSERT INTO inventory_ledger VALUES(1,1,9,'oz');
+  INSERT INTO products VALUES(1,'Candle',5,1);
+  INSERT INTO product_locations VALUES(1,2),(1,2);`);
+  const issues=reconcileInventory(db);
+  assert.deepEqual(issues.map(x=>x.reason),['Latest ledger balance differs','No ledger history','Location total differs']);
+  assert.deepEqual(issues.map(x=>x.expected),[9,null,4]);
+  assert.equal((db.prepare('SELECT stock_quantity FROM materials WHERE id=1').get() as {stock_quantity:number}).stock_quantity,10);
+ }finally{db.close();}
+});
