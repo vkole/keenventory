@@ -19,9 +19,13 @@ This is a checkpoint for the full ERP directive. Existing capabilities are not a
 
 The existing recipe and batch features require expansion and verification for versioning, curing, quality and traceability. No Phase 2 acceptance claim is made. Next task: after Phase 1 passes, implement controlled work-in-progress and quality-release transitions.
 
-## Phase 3 — NOT STARTED
+## Phase 3 — IN PROGRESS
 
-Sales, wholesale, CRM and POS require the complete requested workflows and shared availability. No new Phase 3 module, migration, endpoint or route is claimed. Next task: establish a canonical customer model and duplicate-safe conversion after inventory dependencies are verified.
+CRM has an initial lead creation and listing workflow at `/crm`, backed by `/api/crm` and the additive `crm_leads` table. Owner access follows the existing permission model; a one-time `crm_migrations` entry grants existing Admin memberships CRM access when no explicit CRM permission exists. Lead records are scoped to the existing single organization and API calls require CRM permissions. The targeted CRM persistence and authorization tests passed. Files: `lib/db.ts`, `lib/permissions.ts`, `lib/navigation.ts`, `components/WorkspaceNavigation.tsx`, `components/CrmLeads.tsx`, `app/crm/page.tsx`, `app/api/crm/route.ts`, and `lib/crm.test.ts`.
+
+An initial Wholesale inquiry creation and listing workflow is available at `/wholesale`, immediately before CRM in desktop and mobile navigation. `/api/wholesale` stores inquiries as shared CRM leads with a Wholesale source, and rejects duplicate nonempty email addresses during inquiry creation. The additive source-column migration and one-time existing Admin permission migration run at startup. Targeted API tests cover persistence, shared CRM visibility, duplicate-email rejection and unauthorized access. Files include `app/wholesale/page.tsx`, `app/api/wholesale/route.ts`, `components/CrmLeads.tsx`, and the CRM/navigation/schema files above.
+
+CRM and Wholesale are incomplete: editing, complete duplicate prevention, pipeline, retailer applications, pricing, quotations, orders, portal, activities, reports, integrations and conversion remain. POS and the application launcher do not yet exist. The application currently supports one organization, not multi-tenant isolation. No production migration or deployment has been performed. Next task: implement validated inquiry and lead lifecycle and a canonical customer model without duplicating existing sales records.
 
 ## Phase 4 — NOT STARTED
 

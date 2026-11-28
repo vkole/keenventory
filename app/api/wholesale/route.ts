@@ -1,0 +1,6 @@
+import {db} from '@/lib/db';
+import {featureApi} from '@/lib/featureApi';
+import {z} from 'zod';
+const inquiry=z.object({company:z.string().trim().min(1).max(200),contact:z.string().trim().max(200).default(''),email:z.union([z.literal(''),z.email()]).default(''),phone:z.string().trim().max(100).default(''),notes:z.string().max(10000).default('')});
+export const GET=featureApi('wholesale','view',async(_request,user)=>Response.json({leads:db.prepare("SELECT id,company,contact,email,phone,notes,created_at FROM crm_leads WHERE organization_id=? AND source='Wholesale' ORDER BY id DESC").all(user.organization_id)}));
+export const POST=featureApi('wholesale','create',async(request,user)=>{const p=inquiry.parse(await request.json());const id=db.transaction(()=>{if(p.email&&db.prepare('SELECT id FROM crm_leads WHERE organization_id=? AND email=? COLLATE NOCASE').get(user.organization_id,p.email))throw Error('A lead with this email already exists. Review it in CRM.');return Number(db.prepare("INSERT INTO crm_leads(organization_id,company,contact,email,phone,notes,created_by,source) VALUES(?,?,?,?,?,?,?,'Wholesale')").run(user.organization_id,p.company,p.contact,p.email,p.phone,p.notes,user.id).lastInsertRowid);}).immediate();return Response.json({id});});
