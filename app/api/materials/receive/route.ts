@@ -17,7 +17,7 @@ export const POST=featureApi('purchases','create',async(req,user)=>{
  if(old){if(old.user_id!==user.id||old.details!==JSON.stringify(p))throw Error('Receipt key already used.');return old.purchase_id;}
  const m=material(p.material_id);if((m.unit_version??0)>0&&p.expected_unit_version!==m.unit_version)throw Error('Tracking units changed. Reload the material before receiving stock.');if(m.archived)throw Error('Restore this material before receiving stock.');
  let id=p.purchase_id;
- if(id&&!db.prepare('SELECT id FROM purchase_orders WHERE id=?').get(id))throw Error('Purchase order not found.');
+ if(id){const purchase=db.prepare('SELECT status FROM purchase_orders WHERE id=? AND organization_id=?').get(id,user.organization_id) as {status:string}|undefined;if(!purchase)throw Error('Purchase order not found.');if(purchase.status.trim().toLowerCase()==='cancelled')throw Error('Cancelled purchase orders cannot receive inventory.');}
  let quantity=p.quantity,unitCost=p.unit_cost,supplierName=p.supplier,supplierUuid=p.supplier_uuid??m.supplier_uuid??null;
  let exactTotal=new Decimal(quantity).times(unitCost);
  if(supplierUuid)supplierName=supplier(supplierUuid).company_name;
