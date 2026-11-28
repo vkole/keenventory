@@ -13,6 +13,7 @@ export function reconcileInventory(db:Database.Database):Issue[] {
  for(const item of materials){
   const row=latest.get(item.id) as Record<string,any>|undefined;
   if(!row){if(!new Decimal(item.stock_quantity).isZero())issues.push({type:'material',id:item.id,name:item.name,recorded:item.stock_quantity,expected:null,reason:'No ledger history'});continue;}
+  if(!row.recorded_unit || !item.unit){issues.push({type:'material',id:item.id,name:item.name,recorded:item.stock_quantity,expected:null,reason:'Ledger unit is unknown'});continue;}
   try {
    const normalized=normalizeMaterialHistory(db,[row],materials,['balance'])[0];
    if(!new Decimal(item.stock_quantity).eq(normalized.balance))issues.push({type:'material',id:item.id,name:item.name,recorded:item.stock_quantity,expected:normalized.balance,reason:'Latest ledger balance differs'});

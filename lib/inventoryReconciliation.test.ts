@@ -20,3 +20,18 @@ test('reconciliation reports discrepancies without changing balances',()=>{
   assert.equal((db.prepare('SELECT stock_quantity FROM materials WHERE id=1').get() as {stock_quantity:number}).stock_quantity,10);
  }finally{db.close();}
 });
+
+test('reconciliation converts known units and flags unknown or incompatible history',()=>{
+ const db=new Database(':memory:');
+ try{
+  db.exec(`CREATE TABLE materials(id INTEGER,name TEXT,stock_quantity REAL,unit TEXT,organization_id INTEGER);
+  CREATE TABLE products(id INTEGER,name TEXT,stock_quantity REAL,organization_id INTEGER);
+  CREATE TABLE product_locations(product_id INTEGER,quantity REAL);
+  CREATE TABLE inventory_ledger(id INTEGER,material_id INTEGER,balance REAL,recorded_unit TEXT);
+  CREATE TABLE material_unit_conversions(material_id INTEGER,from_unit TEXT,to_unit TEXT,factor TEXT,created_at TEXT);
+  INSERT INTO materials VALUES(1,'Wax',80,'oz',1),(2,'Legacy',3,'oz',1),(3,'Unknown conversion',1,'oz',1);
+  INSERT INTO inventory_ledger VALUES(1,1,5,'lb'),(2,2,3,NULL),(3,3,1,'ml');`);
+  const issues=reconcileInventory(db);
+  assert.deepEqual(issues.map(x=>[x.id,x.reason]),[[2,'Ledger unit is unknown'],[3,'Ledger unit cannot be converted']]);
+ }finally{db.close();}
+});
