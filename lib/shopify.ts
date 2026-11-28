@@ -63,7 +63,7 @@ export function availableAt(id: number, loc: string) {
   const reserved = (
     db
       .prepare(
-        "SELECT COALESCE(SUM(l.quantity),0) n FROM sales_order_lines l JOIN sales_orders o ON o.id=l.order_id WHERE l.product_id=? AND l.location=? AND l.fulfilled=0 AND o.status NOT IN ('Cancelled','Fulfilled')",
+        "SELECT COALESCE(SUM(l.quantity),0) n FROM sales_order_lines l JOIN sales_orders o ON o.id=l.order_id WHERE l.product_id=? AND l.location=? AND l.fulfilled=0 AND o.status NOT IN ('Cancelled','Fulfilled','Draft')",
       )
       .get(id, loc) as { n: number }
   ).n;
