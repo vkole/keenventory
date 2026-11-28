@@ -13,6 +13,7 @@ import {
   saveProduct,
 } from '@/lib/productStore';
 import { decimal, quantity, money } from '@/lib/production';
+import { unitCostMicros } from '@/lib/unitCosts';
 const amount = z.coerce
   .number()
   .finite()
@@ -340,6 +341,8 @@ async function handlePOST(request: Request) {
                 unit: string;
                 stock_quantity: number;
                 cost_per_unit: number;
+                cost_per_unit_exact: string | null;
+                location: string;
               }
             | undefined;
           if (m && m.unit !== p.measurement_type)
@@ -363,21 +366,24 @@ async function handlePOST(request: Request) {
               unit: p.measurement_type,
               stock_quantity: 0,
               cost_per_unit: p.cost_per_unit,
+              cost_per_unit_exact: null,
+              location: loc,
             };
           }
           const balance = quantity(decimal(m.stock_quantity).plus(n));
           const cost = quantity(
             decimal(m.stock_quantity)
-              .times(m.cost_per_unit)
+              .times(m.cost_per_unit_exact ?? m.cost_per_unit)
               .plus(decimal(n).times(p.cost_per_unit))
               .div(balance),
           );
           db.prepare(
             'UPDATE materials SET stock_quantity=?,cost_per_unit=?,updated_at=CURRENT_TIMESTAMP WHERE id=?',
           ).run(balance, cost, m.id);
+          db.prepare('UPDATE materials SET cost_per_unit_exact=?,cost_per_unit_micros=? WHERE id=?').run(String(cost),unitCostMicros(cost),m.id);
           db.prepare(
             "INSERT INTO inventory_ledger(material_id,location,delta,balance,kind,reason,reference_type,reference_id) VALUES (?,?,?,?,'Component conversion',?,'product',?)",
-          ).run(m.id, loc, n, balance, body.reason, id);
+          ).run(m.id, m.location, n, balance, body.reason, id);
           const categoryRecord=db.prepare('SELECT category_id,category FROM materials WHERE id=?').get(m.id) as {category_id:number|null;category:string};if(!categoryRecord.category_id){const category=resolveCategory(db,undefined,categoryRecord.category||'Component');db.prepare('UPDATE materials SET category_id=?,category=? WHERE id=?').run(category.id,category.name,m.id);}
           event(db, id, 'Componentized', { material_id: m.id, quantity: n });
           return { id };
