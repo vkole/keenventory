@@ -11,7 +11,8 @@ This is a checkpoint for the full ERP directive. Existing capabilities are not a
 - Remaining: centralized transaction architecture, reconciled material and product balances by location and lot, warehouse hierarchy, transfer lifecycle, procurement and partial receipts, replenishment, scanner workflows, valuation and all Phase 1 acceptance criteria. Existing materials, suppliers and scanner functionality need verification against the full directive.
 - Known limitation: existing historical manufacturing entries with the generic location remain unchanged. Deriving their original location from today's material record would risk falsifying history.
 - External dependencies: production backup and staging access are needed to verify migrations against production-like records; do not expose credentials or deploy without the required backup.
-- Next task: verify all stock-writing paths and movement chains, test additional legacy cases, and run reconciliation on a protected restored database copy before introducing an additive warehouse migration.
+- IN PROGRESS: Material reconciliation now checks consecutive recorded movements and reports broken balance chains and unconvertible historical units. The targeted reconciliation and unit-change suites passed (5 tests). Product ledger chains, legacy edge cases, and validation on a protected restored database copy remain.
+- Next task: verify product ledger movements against location balances and investigate legacy material histories before introducing an additive warehouse migration.
 
 ## Phase 2 — NOT STARTED
 
