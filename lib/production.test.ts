@@ -298,6 +298,8 @@ test('saved recipes reopen; batch reservations, snapshots, atomic rollback and i
     );
     completeBatch(db, completion);
     completeBatch(db, completion);
+    const consumptionMovement = db.prepare("SELECT location FROM inventory_ledger WHERE material_id=? AND reference_type='manufacturing' AND reference_id=?").get(ingredient.id,id) as {location:string};
+    assert.equal(consumptionMovement.location, ingredient.location);
     assert.equal(
       (
         db

@@ -1,0 +1,32 @@
+# Keenventory implementation progress
+
+This is a checkpoint for the full ERP directive. Existing capabilities are not a claim that a phase is complete. No production migration or deployment was performed.
+
+## Phase 1 — IN PROGRESS
+
+- TESTED: Manufacturing material-consumption ledger entries now record the material's stored location instead of the generic `Inventory` location. This corrects new entries; historical entries are not rewritten. Modified `lib/manufacturing.ts`, `lib/production.ts`, and `lib/production.test.ts`. No migration, endpoint, or route was added. The targeted manufacturing suite passed (3 tests).
+- Previously implemented and tested: cancelled purchase orders cannot receive material inventory; Shopify stock preview excludes draft reservations. These are partial integrity fixes, not phase completion.
+- Remaining: centralized transaction architecture, reconciled material and product balances by location and lot, warehouse hierarchy, transfer lifecycle, procurement and partial receipts, replenishment, scanner workflows, valuation and all Phase 1 acceptance criteria. Existing materials, suppliers and scanner functionality need verification against the full directive.
+- Known limitation: existing historical manufacturing entries with the generic location remain unchanged. Deriving their original location from today's material record would risk falsifying history.
+- External dependencies: production backup and staging access are needed to verify migrations against production-like records; do not expose credentials or deploy without the required backup.
+- Next task: inventory every stock-writing path and add reconciliation tests for material ledger history and location balances before introducing an additive warehouse migration.
+
+## Phase 2 — NOT STARTED
+
+The existing recipe and batch features require expansion and verification for versioning, curing, quality and traceability. No Phase 2 acceptance claim is made. Next task: after Phase 1 passes, implement controlled work-in-progress and quality-release transitions.
+
+## Phase 3 — NOT STARTED
+
+Sales, wholesale, CRM and POS require the complete requested workflows and shared availability. No new Phase 3 module, migration, endpoint or route is claimed. Next task: establish a canonical customer model and duplicate-safe conversion after inventory dependencies are verified.
+
+## Phase 4 — NOT STARTED
+
+Finance and reporting require source reconciliation, historical costing, invoices, payments and expenses. No Phase 4 migration, endpoint or route is claimed. Next task: reconcile source data and implement the first validated financial workflow after its dependencies pass.
+
+## Phase 5 — NOT STARTED
+
+Projects, employees, maintenance, documents, support, approvals and notifications remain to be implemented. No Phase 5 migration, endpoint or route is claimed. Next task: implement an authorized persistent operations workflow after prerequisite phases pass.
+
+## Phase 6 — NOT STARTED
+
+Marketing, automation and the optional AI assistant remain to be implemented. Existing content calendar functionality is not completion of the phase. External messaging and AI providers require configuration and credentials. Next task: extend the content calendar and implement campaign records after prerequisite phases pass.

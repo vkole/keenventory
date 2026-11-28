@@ -13,6 +13,7 @@ export type Stock = {
   name: string;
   unit: string;
   stock_quantity: number;
+  location?: string;
   cost_per_unit: number;
   reorder_threshold: number;
   reserved_quantity?: number;
