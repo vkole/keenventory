@@ -57,9 +57,25 @@ SMTP credentials are needed for email delivery; Shopify requires an Admin API to
 
 1. Audit and inventory/procurement foundation; verify existing balances and phase 1 exit criteria.
 2. Manufacturing and quality, including traceability and release.
-3. Sales and wholesale using shared availability.
+3. Sales, wholesale, and a standalone CRM using shared availability and customer records. CRM is a primary navigation module directly below Wholesale, not a Sales subsection.
 4. Finance and reports reconciled to source records.
 5. Business operations.
 6. Marketing, authorized automation and optional AI assistance.
 
 Each phase requires a change summary, migrations, routes and endpoints, tests, limitations, deployment and rollback instructions. This preliminary plan does not establish that any phase is complete.
+
+## Dedicated CRM implementation scope
+
+CRM is an independent, permission-controlled module. Its landing page is the CRM Dashboard, with navigation to Sales Pipeline, Leads, Opportunities, Contacts, Companies, Activities & Follow-ups, Communication History, and CRM Reports. Place it immediately below Wholesale when the primary Wholesale navigation exists; the current navigation has no standalone Wholesale entry. Do not add a nonfunctional Wholesale entry merely to establish ordering.
+
+The dashboard must calculate lead counts, opportunity counts and values, weighted pipeline, won/lost outcomes, conversion, follow-ups, overdue activities and average sales cycle from authorized records. Reporting periods and drill-downs must consistently constrain both the metric and its underlying records. Define date and status semantics before implementation, including treatment of incomplete and reopened opportunities.
+
+Pipeline stages start with New Lead, Researching, Contacted, Follow-up Scheduled, Interested, Samples Requested, Quotation Sent, Negotiation, Approved Retailer, Won and Lost. Authorized administrators can create, rename, reorder and archive stages without losing history. Support Kanban, list, calendar and reporting views; stage changes must be persisted and authorized on the server, including drag-and-drop changes.
+
+Leads and opportunities need stable generated identifiers, company and contact details, source, ownership, value, probability, stage, follow-up dates, priority, notes, attachments and communication history. Model companies and contacts so that they can later link to the canonical customer system rather than creating a competing customer database. The existing sales orders store customer names as text; the reviewed schema does not establish a canonical customer-account model. Resolve that design before implementing conversion or deduplication. Preserve source records and history when a won opportunity is converted, and require explicit user action for each conversion.
+
+Activities include calls, emails, meetings, sample deliveries, wholesale and quotation follow-ups, and customer check-ins. Integrate authorized CRM activities into the existing business calendar and generate overdue notifications once a persistent notification service exists. Communication records must not imply that an email or message was sent without a configured integration and explicit authorization.
+
+CRM reports cover pipeline analysis, conversion, forecasts, won/lost outcomes, lead sources, follow-up performance, wholesale acquisition, sales cycles and representative performance, with date filters, interactive charts and CSV, Excel and PDF exports. Forecasts must identify assumptions and be presented as estimates. Restrict customer and financial data consistently in dashboard, API, exports and related integrations.
+
+Implement in vertical slices after the phase 1 dependencies are verified: schema and authorization; stage and opportunity management; activities and calendar; dashboard and reporting; then customer conversion and integrations. Use additive migrations, stable IDs, organization ownership, audit history and backup/restore verification. Test role restrictions, duplicate prevention, stage history, date boundaries, exports, conversion and preservation of linked history. Integrations with Sales, Wholesale, Customers, Marketing, Documents, Shopify and Notifications depend on their existing or future canonical services; do not represent unsupported connections as working.
