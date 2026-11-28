@@ -9,7 +9,7 @@ export const actions = [
 export type Action = (typeof actions)[number];
 export const features: Record<string, readonly Action[]> = {
   crm:['view','create','edit'],
-  wholesale:['view','create'],
+  wholesale:['view','create','edit','delete','approve','export'],
   calendar:['view','create','edit','delete'],
   content:['view','create','edit','delete','export'],
   products: ["view", "create", "edit", "delete", "export"],

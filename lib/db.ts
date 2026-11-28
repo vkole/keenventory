@@ -415,3 +415,152 @@ db.exec(`CREATE TABLE IF NOT EXISTS crm_leads(id INTEGER PRIMARY KEY AUTOINCREME
 db.exec(`CREATE TABLE IF NOT EXISTS crm_migrations(name TEXT PRIMARY KEY)`);
 db.transaction(()=>{if(db.prepare("SELECT name FROM crm_migrations WHERE name='admin-access-v1'").get())return;for(const row of db.prepare("SELECT user_id,permissions FROM organization_memberships WHERE role='Admin'").all() as {user_id:string;permissions:string}[]){const permissions=JSON.parse(row.permissions);if(!Object.hasOwn(permissions,'crm')){permissions.crm=['view','create','edit'];db.prepare('UPDATE organization_memberships SET permissions=? WHERE user_id=?').run(JSON.stringify(permissions),row.user_id);}}db.prepare("INSERT INTO crm_migrations(name) VALUES('admin-access-v1')").run();}).immediate();
 db.transaction(()=>{const cols=db.prepare('PRAGMA table_info(crm_leads)').all() as {name:string}[];if(!cols.some(c=>c.name==='source'))db.exec("ALTER TABLE crm_leads ADD COLUMN source TEXT NOT NULL DEFAULT 'CRM'");if(!db.prepare("SELECT name FROM crm_migrations WHERE name='wholesale-admin-v1'").get()){for(const row of db.prepare("SELECT user_id,permissions FROM organization_memberships WHERE role='Admin'").all() as {user_id:string;permissions:string}[]){const p=JSON.parse(row.permissions);if(!Object.hasOwn(p,'wholesale')){p.wholesale=['view','create'];db.prepare('UPDATE organization_memberships SET permissions=? WHERE user_id=?').run(JSON.stringify(p),row.user_id);}}db.prepare("INSERT INTO crm_migrations(name) VALUES('wholesale-admin-v1')").run();}}).immediate();
+
+// Wholesale management additive schema. Records remain organization-scoped and
+// inquiries stay linked to the shared CRM lead model.
+db.exec(`
+  CREATE TABLE IF NOT EXISTS wholesale_applications (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    organization_id INTEGER NOT NULL DEFAULT 1 CHECK(organization_id=1),
+    application_number TEXT NOT NULL UNIQUE,
+    company TEXT NOT NULL,
+    contact TEXT NOT NULL DEFAULT '',
+    email TEXT NOT NULL DEFAULT '',
+    phone TEXT NOT NULL DEFAULT '',
+    business_type TEXT NOT NULL DEFAULT '',
+    website TEXT NOT NULL DEFAULT '',
+    resale_number TEXT NOT NULL DEFAULT '',
+    shipping_address TEXT NOT NULL DEFAULT '',
+    billing_address TEXT NOT NULL DEFAULT '',
+    requested_terms TEXT NOT NULL DEFAULT '',
+    expected_monthly_volume REAL NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'Submitted',
+    notes TEXT NOT NULL DEFAULT '',
+    created_by TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );
+  CREATE TABLE IF NOT EXISTS wholesale_accounts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    organization_id INTEGER NOT NULL DEFAULT 1 CHECK(organization_id=1),
+    account_number TEXT NOT NULL UNIQUE,
+    company TEXT NOT NULL,
+    contact TEXT NOT NULL DEFAULT '',
+    email TEXT NOT NULL DEFAULT '',
+    phone TEXT NOT NULL DEFAULT '',
+    billing_address TEXT NOT NULL DEFAULT '',
+    shipping_address TEXT NOT NULL DEFAULT '',
+    payment_terms TEXT NOT NULL DEFAULT 'Net 30',
+    credit_limit REAL NOT NULL DEFAULT 0,
+    discount_percent REAL NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'Active',
+    lead_id INTEGER,
+    application_id INTEGER,
+    notes TEXT NOT NULL DEFAULT '',
+    created_by TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );
+  CREATE TABLE IF NOT EXISTS wholesale_quotations (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    organization_id INTEGER NOT NULL DEFAULT 1 CHECK(organization_id=1),
+    quotation_number TEXT NOT NULL UNIQUE,
+    account_id INTEGER,
+    lead_id INTEGER,
+    customer_name TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'Draft',
+    subtotal REAL NOT NULL DEFAULT 0,
+    discount_percent REAL NOT NULL DEFAULT 0,
+    discount_amount REAL NOT NULL DEFAULT 0,
+    tax REAL NOT NULL DEFAULT 0,
+    shipping REAL NOT NULL DEFAULT 0,
+    total REAL NOT NULL DEFAULT 0,
+    valid_until TEXT,
+    notes TEXT NOT NULL DEFAULT '',
+    created_by TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );
+  CREATE TABLE IF NOT EXISTS wholesale_quotation_lines (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    organization_id INTEGER NOT NULL DEFAULT 1 CHECK(organization_id=1),
+    quotation_id INTEGER NOT NULL,
+    product_id INTEGER,
+    description TEXT NOT NULL,
+    quantity REAL NOT NULL,
+    unit_price REAL NOT NULL,
+    line_total REAL NOT NULL,
+    FOREIGN KEY(quotation_id) REFERENCES wholesale_quotations(id) ON DELETE CASCADE
+  );
+  CREATE TABLE IF NOT EXISTS wholesale_orders (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    organization_id INTEGER NOT NULL DEFAULT 1 CHECK(organization_id=1),
+    order_number TEXT NOT NULL UNIQUE,
+    account_id INTEGER,
+    quotation_id INTEGER,
+    customer_name TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'Draft',
+    subtotal REAL NOT NULL DEFAULT 0,
+    discount_amount REAL NOT NULL DEFAULT 0,
+    tax REAL NOT NULL DEFAULT 0,
+    shipping REAL NOT NULL DEFAULT 0,
+    total REAL NOT NULL DEFAULT 0,
+    expected_ship_date TEXT,
+    notes TEXT NOT NULL DEFAULT '',
+    created_by TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );
+  CREATE TABLE IF NOT EXISTS wholesale_order_lines (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    organization_id INTEGER NOT NULL DEFAULT 1 CHECK(organization_id=1),
+    order_id INTEGER NOT NULL,
+    product_id INTEGER,
+    description TEXT NOT NULL,
+    quantity REAL NOT NULL,
+    unit_price REAL NOT NULL,
+    line_total REAL NOT NULL,
+    FOREIGN KEY(order_id) REFERENCES wholesale_orders(id) ON DELETE CASCADE
+  );
+  CREATE TABLE IF NOT EXISTS wholesale_activities (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    organization_id INTEGER NOT NULL DEFAULT 1 CHECK(organization_id=1),
+    lead_id INTEGER,
+    account_id INTEGER,
+    application_id INTEGER,
+    activity_type TEXT NOT NULL,
+    subject TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    due_at TEXT,
+    status TEXT NOT NULL DEFAULT 'Open',
+    created_by TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );
+`);
+
+db.transaction(() => {
+  const leadColumns = db.prepare('PRAGMA table_info(crm_leads)').all() as { name: string }[];
+  const leadAdditions: Record<string, string> = {
+    status: "TEXT NOT NULL DEFAULT 'New'",
+    owner_id: 'TEXT',
+    priority: "TEXT NOT NULL DEFAULT 'Normal'",
+    follow_up_at: 'TEXT',
+    estimated_value: 'REAL NOT NULL DEFAULT 0',
+    territory: "TEXT NOT NULL DEFAULT ''",
+    business_type: "TEXT NOT NULL DEFAULT ''",
+  };
+  for (const [column, definition] of Object.entries(leadAdditions))
+    if (!leadColumns.some((c) => c.name === column))
+      db.exec(`ALTER TABLE crm_leads ADD COLUMN ${column} ${definition}`);
+
+  if (!db.prepare("SELECT name FROM crm_migrations WHERE name='wholesale-v2-permissions'").get()) {
+    for (const row of db.prepare("SELECT user_id,permissions FROM organization_memberships").all() as { user_id: string; permissions: string }[]) {
+      const p = JSON.parse(row.permissions);
+      if (Object.hasOwn(p, 'wholesale'))
+        p.wholesale = ['view','create','edit','delete','approve','export'];
+      db.prepare('UPDATE organization_memberships SET permissions=? WHERE user_id=?').run(JSON.stringify(p), row.user_id);
+    }
+    db.prepare("INSERT INTO crm_migrations(name) VALUES('wholesale-v2-permissions')").run();
+  }
+}).immediate();
